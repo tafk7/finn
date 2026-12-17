@@ -23,6 +23,9 @@ from finn.xsi import paths
 
 pytestmark = pytest.mark.util
 
+# the kernel library as this run has it (the state fixture clears the overrides)
+LIBRARY = os.environ.get("FINN_RESOURCES_FINNLIB")
+
 
 @pytest.fixture
 def state(tmp_path, monkeypatch):
@@ -162,11 +165,16 @@ def test_rtl_resources_reach_ipi_tcl_as_one_file_each(state, tmp_path, monkeypat
     shutil.copytree(resources.path("rtllib"), rtllib)
     monkeypatch.setenv("FINN_RESOURCES_RTLLIB", str(rtllib))
     library = tmp_path / 'kernel lib $HOME [x] "q"'
-    shutil.copytree(resources.path("finnlib"), library)
+    shutil.copytree(LIBRARY or resources.path("finnlib"), library)
     monkeypatch.setenv("FINN_RESOURCES_FINNLIB", str(library))
     generated = tmp_path / "generated"
     generated.mkdir()
-    for name in ("dotprod_memstream_wrapper.v", "fifo_core.sv", "fifo.v"):
+    for name in (
+        "dotprod_memstream_wrapper.v",
+        "dotprod_memstream_wrapper_core.sv",
+        "fifo_core.sv",
+        "fifo.v",
+    ):
         (generated / name).write_text("")
     common = dict(backend="fpgadataflow", code_gen_dir_ipgen=str(generated))
     nodes = [
@@ -205,14 +213,20 @@ def test_rtl_resources_reach_ipi_tcl_as_one_file_each(state, tmp_path, monkeypat
     result = tclsh(tmp_path, VIVADO_ADD_FILES + "\n".join(commands))
     files = [Path(f) for f in result.splitlines()]
     assert len(files) == len(commands) and all(f.is_file() for f in files)
-    assert [f.name for f in files if f.is_relative_to(rtllib)] == [
+    assert [f.name for f in files if f.is_relative_to(rtllib) or f.is_relative_to(library)] == [
+        # the memstream_axi_ap of the library, as its reader lists it
         "axilite.sv",
-        "memstream_axi.sv",
         "memstream.sv",
+        "memstream_axi.sv",
+        "memstream_axi_ap.sv",
+        # the FIFO's fifo_axi, as its reader lists it
+        "fifo.sv",
+        "fifo_gauge.sv",
+        "fifo_axi.sv",
     ]
     assert [str(f) for f in files if f.is_relative_to(library)] == finnlib.rtl_files(
-        "infra/fifo_axi"
-    )
+        "infra/memstream_axi_ap"
+    ) + finnlib.rtl_files("infra/fifo_axi")
 
 
 @pytest.mark.parametrize("abspath", [False, True])
@@ -266,6 +280,9 @@ def test_a_stitched_project_reads_rtl_resources_whole(name, state, tmp_path, mon
     rtllib = tmp_path / name
     shutil.copytree(resources.path("rtllib"), rtllib)
     monkeypatch.setenv("FINN_RESOURCES_RTLLIB", str(rtllib))
+    library = tmp_path / ("kernel " + name)
+    shutil.copytree(LIBRARY or resources.path("finnlib"), library)
+    monkeypatch.setenv("FINN_RESOURCES_FINNLIB", str(library))
     build = tmp_path / "build"
     monkeypatch.setenv("FINN_BUILD_DIR", str(build))
     # An RTL DotProd with its weights in a memstream, between RTL FIFOs: no tool generates them.
@@ -319,8 +336,9 @@ def test_a_stitched_project_reads_rtl_resources_whole(name, state, tmp_path, mon
     )
     result = tclsh(tmp_path, VIVADO_ADD_FILES + repositories + "\n".join(commands))
     paths = [Path(p) for p in result.splitlines()]
-    assert [p for p in paths if not (p.is_relative_to(rtllib) or p.is_relative_to(build))] == []
-    resources_read = [p for p in paths if p.is_relative_to(rtllib)]
+    roots = (rtllib, library, build)
+    assert [p for p in paths if not any(p.is_relative_to(r) for r in roots)] == []
+    resources_read = [p for p in paths if p.is_relative_to(rtllib) or p.is_relative_to(library)]
     assert all(p.exists() for p in resources_read)
     assert {"memstream", "fifo.sv", "memstream.sv", "dotp.sv", "sim_ctrl.v"} <= {
         p.name for p in resources_read
