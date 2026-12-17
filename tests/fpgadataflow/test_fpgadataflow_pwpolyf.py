@@ -349,7 +349,7 @@ def test_fpgadataflow_pwpolyf_specialize_rejects_non_versal():
 @pytest.mark.fpgadataflow
 def test_fpgadataflow_pwpolyf_rtl_constants_match():
     """Verify that constants hardcoded in pwpolyf.sv match the Python definitions."""
-    rtl_path = resources.join("rtllib", "pwpolyf", "hdl", "pwpolyf.sv")
+    rtl_path = resources.join("finnlib", "rtl", "nonlin/pwpolyf.sv")
 
     with open(rtl_path, "r") as f:
         rtl_content = f.read()
