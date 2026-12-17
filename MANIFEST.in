@@ -3,5 +3,7 @@
 recursive-include finn-rtllib *template* *wrapper*
 graft finn_xsi
 graft src/finn/qnn-data
-graft src/finn/_sources
+graft src/finn/_sources/finn-xsi
+graft src/finn/_sources/custom-hls
+recursive-include src/finn/_sources/rtllib *template* *wrapper*
 global-exclude __pycache__ *.py[cod] *.so
