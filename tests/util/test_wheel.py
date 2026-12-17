@@ -66,9 +66,15 @@ def wheel(tmp_path_factory):
 def test_the_wheel_ships_finn_trees(wheel):
     names = set(zipfile.ZipFile(wheel).namelist())
     for name, tree in TREES.items():
-        expected = {f"finn/_sources/{name}/{path}" for path in files(REPO / tree)}
+        expected = {
+            f"finn/_sources/{name}/{path}"
+            for path in files(REPO / tree)
+            if name != "rtllib" or "template" in path or "wrapper" in path
+        }
         assert expected <= names, sorted(expected - names)[:5]
     assert "finn/qnn-data/cpp/cnpy.cpp" in names
+    assert "finn/_sources/rtllib/dotp/hdl/dotp.sv" not in names
+    assert "finn/_sources/rtllib/dotp/hdl/dotprod_template.v" in names
     assert not [n for n in names if "__pycache__" in n or n.endswith(".pyc")]
     assert not [n for n in names if n.rpartition("/")[2] in LEGACY_XSI]
 
@@ -97,5 +103,5 @@ def test_an_unpacked_wheel_needs_no_checkout(wheel, tmp_path):
     for name, (state, path) in found.items():
         assert state == "package", (name, state)
         assert Path(path).is_relative_to(site.resolve()), (name, path)
-    assert (Path(found["rtllib"][1]) / "dotp").is_dir()
+    assert (Path(found["rtllib"][1]) / "dotp/hdl/dotprod_template.v").is_file()
     assert (Path(found["finn-xsi"][1]) / "finn_xsi/adapter.py").is_file()
