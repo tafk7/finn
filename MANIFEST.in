@@ -1,9 +1,6 @@
 # FINN's own trees: src/finn/_sources links to them, and a wheel built from the sdist
 # carries them as package data.
-recursive-include finn-rtllib *template* *wrapper*
 graft finn_xsi
 graft src/finn/qnn-data
 graft src/finn/_sources/finn-xsi
-graft src/finn/_sources/custom-hls
-recursive-include src/finn/_sources/rtllib *template* *wrapper*
 global-exclude __pycache__ *.py[cod] *.so

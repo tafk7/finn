@@ -82,7 +82,7 @@ include-package-data = false
 where = ["src"]
 
 [tool.setuptools.package-data]
-finn = ["resources.toml", "qnn-data/**/*", "_sources/finn-xsi/**/*", "_sources/rtllib/**/*template*", "_sources/rtllib/**/*wrapper*"]
+finn = ["resources.toml", "qnn-data/**/*", "_sources/finn-xsi/**/*"]
 
 [tool.setuptools.exclude-package-data]
 "*" = ["__pycache__/*", "*.pyc"]

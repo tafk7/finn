@@ -17,7 +17,7 @@ pytestmark = pytest.mark.util
 REPO = Path(__file__).resolve().parents[2]
 # What the wheel is built from: the project files and the trees it ships.
 INPUTS = ("pyproject.toml", "MANIFEST.in", "README.md", "LICENSE.txt", "src")
-TREES = {"rtllib": "finn-rtllib", "finn-xsi": "finn_xsi"}
+TREES = {"finn-xsi": "finn_xsi"}
 SKIP = shutil.ignore_patterns("__pycache__", "*.pyc", "*.so", "*.egg-info", "build")
 # What an earlier FINN built into finn_xsi/ in the checkout, which the wheel leaves out.
 LEGACY_XSI = ("xsi.so", "compile_xsi.sh", "compile_xsi.stderr.log")
@@ -60,8 +60,8 @@ def wheel(tmp_path_factory):
     unpacked = tmp_path_factory.mktemp("sdist")
     with tarfile.open(archive) as sdist:
         names = sdist.getnames()
-        assert not any(n.endswith("/dotp/hdl/dotp.sv") for n in names)
-        assert any(n.endswith("/dotp/hdl/dotprod_template.v") for n in names)
+        assert not any("rtllib" in n for n in names)
+        assert any(n.endswith("/finn_xsi/finn_xsi/adapter.py") for n in names)
         sdist.extractall(unpacked, filter="data")
     subprocess.run(
         [
@@ -80,15 +80,11 @@ def wheel(tmp_path_factory):
 def test_the_wheel_ships_finn_trees(wheel):
     names = set(zipfile.ZipFile(wheel).namelist())
     for name, tree in TREES.items():
-        expected = {
-            f"finn/_sources/{name}/{path}"
-            for path in files(REPO / tree)
-            if name != "rtllib" or "template" in path or "wrapper" in path
-        }
+        expected = {f"finn/_sources/{name}/{path}" for path in files(REPO / tree)}
         assert expected <= names, sorted(expected - names)[:5]
     assert "finn/qnn-data/cpp/cnpy.cpp" in names
-    assert "finn/_sources/rtllib/dotp/hdl/dotp.sv" not in names
-    assert "finn/_sources/rtllib/dotp/hdl/dotprod_template.v" in names
+    # the kernel library is a fetched resource, not package data
+    assert not [n for n in names if n.startswith("finn/_sources/rtllib/")]
     assert not [n for n in names if "__pycache__" in n or n.endswith(".pyc")]
     assert not [n for n in names if n.rpartition("/")[2] in LEGACY_XSI]
 
@@ -101,7 +97,7 @@ def test_an_unpacked_wheel_needs_no_checkout(wheel, tmp_path):
         f"import sys; sys.path.insert(0, {str(site)!r});"
         "import json; from finn import resources as r;"
         "print(json.dumps({n: [r.status(n).state, r.path(n)]"
-        " for n in ('rtllib', 'finn-xsi', 'qnn-data')}))"
+        " for n in ('finn-xsi', 'qnn-data')}))"
     )
     # Isolated and without site-packages: only the unpacked wheel provides finn,
     # and finn.resources needs nothing else.
@@ -117,5 +113,4 @@ def test_an_unpacked_wheel_needs_no_checkout(wheel, tmp_path):
     for name, (state, path) in found.items():
         assert state == "package", (name, state)
         assert Path(path).is_relative_to(site.resolve()), (name, path)
-    assert (Path(found["rtllib"][1]) / "dotp/hdl/dotprod_template.v").is_file()
     assert (Path(found["finn-xsi"][1]) / "finn_xsi/adapter.py").is_file()
