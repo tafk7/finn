@@ -16,7 +16,6 @@ from qonnx.transformation.general import GiveUniqueNodeNames
 from qonnx.util.basic import qonnx_make_model
 
 import finn.core.onnx_exec as oxe
-from finn import resources
 from finn.analysis.fpgadataflow.exp_cycles_per_layer import exp_cycles_per_layer
 from finn.custom_op.general.pwpolyfunction import EXP_CLAMP, NUM_OCTAVES
 from finn.transformation.fpgadataflow.convert_to_hw_layers import InferPWPolyFLayer
@@ -28,6 +27,7 @@ from finn.transformation.fpgadataflow.set_exec_mode import SetExecMode
 from finn.transformation.fpgadataflow.set_fifo_depths import InsertAndSetFIFODepths
 from finn.transformation.fpgadataflow.specialize_layers import SpecializeLayers
 from finn.transformation.streamline import Streamline
+from finn.util import finnlib
 from finn.util.torch_hw_modules import PWPolyFActivation
 from finn_test_helpers import tree_model_test
 
@@ -349,7 +349,7 @@ def test_fpgadataflow_pwpolyf_specialize_rejects_non_versal():
 @pytest.mark.fpgadataflow
 def test_fpgadataflow_pwpolyf_rtl_constants_match():
     """Verify that constants hardcoded in pwpolyf.sv match the Python definitions."""
-    rtl_path = resources.join("finnlib", "rtl", "nonlin/pwpolyf.sv")
+    (rtl_path,) = [f for f in finnlib.rtl_files("nonlin/pwpolyf") if f.endswith("/pwpolyf.sv")]
 
     with open(rtl_path, "r") as f:
         rtl_content = f.read()
