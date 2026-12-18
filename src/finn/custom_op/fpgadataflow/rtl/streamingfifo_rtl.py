@@ -26,13 +26,15 @@
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 import numpy as np
+import os
 from onnx import GraphProto, NodeProto
 from qonnx.core.modelwrapper import ModelWrapper
 from typing import Any
 
 from finn.custom_op.fpgadataflow.rtlbackend import RTLBackend
 from finn.custom_op.fpgadataflow.streamingfifo import StreamingFIFO
-from finn.util.rtl_wrapper import Signal, Stream, WrapperSpec
+from finn.util import finnlib
+from finn.util.rtl_wrapper import Signal, Stream, WrapperSpec, file_names
 
 
 class StreamingFIFO_rtl(StreamingFIFO, RTLBackend):
@@ -81,6 +83,15 @@ class StreamingFIFO_rtl(StreamingFIFO, RTLBackend):
             ],
             sim_generics={"GAUGE": True},
         )
+
+    def get_rtl_file_list(self, abspath: bool = False) -> list[str]:
+        """The FIFO's library sources and wrapper, without requiring HDL generation."""
+        code_gen_dir = self.get_nodeattr("code_gen_dir_ipgen")
+        topname = self.get_nodeattr("gen_top_module")
+        files = finnlib.rtl_files("infra/fifo_axi") + [
+            os.path.join(code_gen_dir, name) for name in file_names(topname)
+        ]
+        return files if abspath else [os.path.basename(f) for f in files]
 
     node_simulation = False
 
